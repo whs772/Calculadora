@@ -400,19 +400,67 @@ body{
     t.appendChild(ul);
     window.print();
   }
+  // PDF mínimo (~1 KB): fita de calculadora, um item por linha, alinhado à direita
+  function pdfText(s){
+    var r='';
+    for(var i=0;i<s.length;i++){
+      var c=s.charCodeAt(i),ch=s.charAt(i);
+      if(c===8722)ch='-';
+      else if(c<32||c>255)ch='?';
+      if(c===40||c===41||c===92)r+=String.fromCharCode(92);
+      r+=ch;
+    }
+    return r;
+  }
+  function makePdf(list){
+    var NL=String.fromCharCode(10),W=595,H=842,M=50,S=18,G=26,CW=S*0.6;
+    var pages=[[]],y=H-M;
+    list.forEach(function(t){
+      if(y-G<M){pages.push([]);y=H-M}
+      y-=G;
+      var x=Math.round(Math.max(M,W-M-t.length*CW)*100)/100;
+      pages[pages.length-1].push('BT /F1 '+S+' Tf '+x+' '+y+' Td ('+pdfText(t)+') Tj ET');
+    });
+    var n=pages.length,kids=[],objs=[];
+    for(var i=0;i<n;i++)kids.push((4+2*i)+' 0 R');
+    objs.push('<</Type/Catalog/Pages 2 0 R>>');
+    objs.push('<</Type/Pages/Kids['+kids.join(' ')+']/Count '+n+'>>');
+    objs.push('<</Type/Font/Subtype/Type1/BaseFont/Courier/Encoding/WinAnsiEncoding>>');
+    pages.forEach(function(p,i){
+      var c=p.join(NL);
+      objs.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+W+' '+H+']/Resources<</Font<</F1 3 0 R>>>>/Contents '+(5+2*i)+' 0 R>>');
+      objs.push('<</Length '+c.length+'>>'+NL+'stream'+NL+c+NL+'endstream');
+    });
+    var out='%PDF-1.4'+NL,off=[];
+    objs.forEach(function(o,i){off.push(out.length);out+=(i+1)+' 0 obj'+NL+o+NL+'endobj'+NL});
+    var x0=out.length;
+    out+='xref'+NL+'0 '+(objs.length+1)+NL+'0000000000 65535 f '+NL;
+    off.forEach(function(o){out+=('0000000000'+o).slice(-10)+' 00000 n '+NL});
+    out+='trailer'+NL+'<</Size '+(objs.length+1)+'/Root 1 0 R>>'+NL+'startxref'+NL+x0+NL+'%%EOF';
+    var u=new Uint8Array(out.length);
+    for(var j=0;j<out.length;j++)u[j]=out.charCodeAt(j)&255;
+    return u;
+  }
   async function share(){
     var list=currentItems();
     if(!list||!list.length){toast('Nada para compartilhar.');return}
     var nl=String.fromCharCode(10),text=list.join(nl)+nl;
+    // 1) PDF (é o que os apps de impressão reconhecem)
     try{
-      var file=new File([text],'calculadora.txt',{type:'text/plain'});
+      var file=new File([makePdf(list)],'calculadora.pdf',{type:'application/pdf'});
       if(navigator.canShare&&navigator.canShare({files:[file]})){
         await navigator.share({files:[file],title:'Calculadora'});return;
       }
+    }catch(e){
+      if(e&&e.name==='AbortError')return;
+    }
+    // 2) texto puro, sem arquivo
+    try{
       if(navigator.share){await navigator.share({title:'Calculadora',text:text});return}
     }catch(e){
       if(e&&e.name==='AbortError')return;
     }
+    // 3) janela de impressão do navegador
     printList(list);
   }
   document.querySelectorAll('[data-share]').forEach(function(b){b.addEventListener('click',share)});
@@ -429,5 +477,5 @@ if('serviceWorker' in navigator){
 }
 </script>
 </body>
-  </html>
+                                                                                                                                  </html>
   
