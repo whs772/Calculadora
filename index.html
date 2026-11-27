@@ -79,13 +79,19 @@ body{
 .empty{color:var(--muted);text-align:center;margin-top:40px}
 .clear{align-self:center;margin-top:10px;border:0;border-radius:999px;padding:12px 24px;background:var(--key);color:var(--accent);font:inherit;font-size:16px;cursor:pointer}
 .bar .sp{flex:1}
+#menu{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+#menu[hidden]{display:none}
+#menu .box{width:100%;max-width:420px;box-sizing:border-box;background:var(--bg);border-radius:24px 24px 0 0;padding:16px 18px calc(env(safe-area-inset-bottom,0px) + 18px);display:flex;flex-direction:column;gap:8px}
+#menu h3{margin:2px 4px 6px;font-size:15px;font-weight:500;color:var(--muted)}
+#menu button{border:0;border-radius:16px;background:var(--key);color:var(--text);font:inherit;font-size:18px;padding:16px 18px;text-align:left;cursor:pointer}
+#menu button small{display:block;margin-top:2px;font-size:13px;color:var(--muted)}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translate(-50%,12px);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:10;white-space:nowrap}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #tape{display:none}
 @media print{
   html,body{height:auto;background:#fff;color:#000}
   .app,.sheet,#toast{display:none!important}
-  #tape{display:block;font:15px/1.8 'Courier New',monospace}
+  #tape{display:block;font:22px/1.7 'Courier New',monospace;text-align:right}
   #tape h1{font-size:22px;margin:0 0 4px}
   #tape p{margin:0 0 18px;font-size:12px}
   #tape ul{margin:0;padding:0;list-style:none}
@@ -124,6 +130,14 @@ body{
 
 <div id="tape" aria-hidden="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="menu" hidden>
+  <div class="box">
+    <h3>Enviar para impressão</h3>
+    <button data-act="print">Imprimir<small>Abre a impressão do navegador</small></button>
+    <button data-act="save">Baixar PDF<small>Salva um arquivo leve para abrir no app de impressão</small></button>
+    <button data-act="share">Compartilhar PDF<small>Usa o menu de compartilhar do aparelho</small></button>
+  </div>
+</div>
 
 <div class="sheet" id="sheet" hidden>
   <div class="in">
@@ -441,41 +455,4 @@ body{
     for(var j=0;j<out.length;j++)u[j]=out.charCodeAt(j)&255;
     return u;
   }
-  async function share(){
-    var list=currentItems();
-    if(!list||!list.length){toast('Nada para compartilhar.');return}
-    var nl=String.fromCharCode(10),text=list.join(nl)+nl;
-    // 1) PDF (é o que os apps de impressão reconhecem)
-    try{
-      var file=new File([makePdf(list)],'calculadora.pdf',{type:'application/pdf'});
-      if(navigator.canShare&&navigator.canShare({files:[file]})){
-        await navigator.share({files:[file],title:'Calculadora'});return;
-      }
-    }catch(e){
-      if(e&&e.name==='AbortError')return;
-    }
-    // 2) texto puro, sem arquivo
-    try{
-      if(navigator.share){await navigator.share({title:'Calculadora',text:text});return}
-    }catch(e){
-      if(e&&e.name==='AbortError')return;
-    }
-    // 3) janela de impressão do navegador
-    printList(list);
-  }
-  document.querySelectorAll('[data-share]').forEach(function(b){b.addEventListener('click',share)});
-
-  window.addEventListener('resize',fit);
-  render();
-})();
-</script>
-<script>
-if('serviceWorker' in navigator){
-  window.addEventListener('load',function(){
-    navigator.serviceWorker.register('./sw.js').catch(function(){});
-  });
-}
-</script>
-</body>
-                                                                                                                                  </html>
-  
+  // Botão compartilhar: abre um menu com 3 caminhos (cada um funciona em navega
