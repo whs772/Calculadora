@@ -97,6 +97,22 @@ body{
   #tape ul{margin:0;padding:0;list-style:none}
 }
 </style>
+<script>
+window.addEventListener('error',function(e){window.__err=e.message||'erro desconhecido'});
+setTimeout(function(){
+  if(window.__booted)return;
+  var d=document.createElement('div');
+  d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99;padding:14px 16px;background:#b3261e;color:#fff;font:15px/1.4 sans-serif;text-align:center;cursor:pointer';
+  d.textContent='O app não iniciou'+(window.__err?' ('+window.__err+')':'')+'. Toque aqui para limpar o cache e recarregar.';
+  d.onclick=function(){
+    var jobs=[];
+    if(navigator.serviceWorker)jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}));
+    if(window.caches)jobs.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}));
+    Promise.all(jobs).catch(function(){}).then(function(){location.reload()});
+  };
+  document.body.appendChild(d);
+},2500);
+</script>
 </head>
 <body>
 <div class="app">
@@ -455,4 +471,55 @@ body{
     for(var j=0;j<out.length;j++)u[j]=out.charCodeAt(j)&255;
     return u;
   }
-  // Botão compartilhar: abre um menu com 3 caminhos (cada um funciona em navega
+  // Botão compartilhar: abre um menu com 3 caminhos (cada um funciona em navegadores diferentes)
+  var pending=null;
+  function share(){
+    var list=currentItems();
+    if(!list||!list.length){toast('Nada para compartilhar.');return}
+    pending=list;$('#menu').hidden=false;
+  }
+  async function sharePdf(list){
+    try{
+      var file=new File([makePdf(list)],'calculadora.pdf',{type:'application/pdf'});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){
+        await navigator.share({files:[file],title:'Calculadora'});return;
+      }
+      toast('Este navegador não compartilha arquivos. Use Imprimir ou Baixar PDF.');
+    }catch(e){
+      if(e&&e.name==='AbortError')return;
+      toast('Não foi possível compartilhar. Use Imprimir ou Baixar PDF.');
+    }
+  }
+  function savePdf(list){
+    var url=URL.createObjectURL(new Blob([makePdf(list)],{type:'application/pdf'}));
+    var a=document.createElement('a');a.href=url;a.download='calculadora.pdf';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(url)},10000);
+    toast('PDF salvo em Downloads.');
+  }
+  $('#menu').addEventListener('click',function(ev){
+    var b=ev.target.closest('[data-act]');
+    if(!b){if(ev.target===this)this.hidden=true;return}
+    var act=b.getAttribute('data-act'),list=pending;
+    this.hidden=true;
+    if(!list)return;
+    if(act==='print')printList(list);
+    else if(act==='share')sharePdf(list);
+    else savePdf(list);
+  });
+  document.querySelectorAll('[data-share]').forEach(function(b){b.addEventListener('click',share)});
+
+  window.addEventListener('resize',fit);
+  render();
+  window.__booted=true;
+})();
+</script>
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('./sw.js').catch(function(){});
+  });
+}
+</script>
+</body>
+</html>
