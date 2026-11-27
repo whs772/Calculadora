@@ -36,3 +36,4 @@ self.addEventListener('fetch', e => {
     }).then(r => r || caches.match('./index.html'))
   );
 });
+    
