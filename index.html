@@ -443,7 +443,7 @@ setTimeout(function(){
     return r;
   }
   function makePdf(list){
-    var NL=String.fromCharCode(10),W=595,H=842,M=50,S=18,G=26,CW=S*0.6;
+    var NL=String.fromCharCode(10),W=595,H=842,M=50,S=38,G=26,CW=S*0.6;
     var pages=[[]],y=H-M;
     list.forEach(function(t){
       if(y-G<M){pages.push([]);y=H-M}
